@@ -142,18 +142,44 @@ jobs:
             --name "$EKS_CLUSTER_NAME" \
             --region "$AWS_REGION" \
             --kubeconfig "$KUBECONFIG"
+
+          deadline=$((SECONDS + 300))
+          until kubectl get crd applications.argoproj.io >/dev/null 2>&1; do
+            if (( SECONDS >= deadline )); then
+              echo "Timed out waiting for Argo CD's applications.argoproj.io CRD in the target EKS cluster."
+              exit 1
+            fi
+            echo "Waiting for Argo CD's applications.argoproj.io CRD..."
+            sleep 10
+          done
+          kubectl wait \
+            --for=condition=Established \
+            crd/applications.argoproj.io \
+            --timeout=120s
+
+          deadline=$((SECONDS + 300))
+          until kubectl get applications.argoproj.io retail-store \
+            --namespace argocd >/dev/null 2>&1; do
+            if (( SECONDS >= deadline )); then
+              echo "Timed out waiting for the retail-store Argo CD Application in namespace argocd."
+              exit 1
+            fi
+            echo "Waiting for the retail-store Argo CD Application..."
+            sleep 10
+          done
+
           kubectl auth can-i patch applications.argoproj.io/retail-store --namespace argocd
-          kubectl patch application retail-store \
+          kubectl patch applications.argoproj.io retail-store \
             --namespace argocd \
             --type merge \
             --patch '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
 
           deadline=$((SECONDS + 1800))
           while true; do
-            sync_status="$(kubectl get application retail-store \
+            sync_status="$(kubectl get applications.argoproj.io retail-store \
               --namespace argocd \
               --output 'jsonpath={.status.sync.status}' 2>/dev/null || true)"
-            health_status="$(kubectl get application retail-store \
+            health_status="$(kubectl get applications.argoproj.io retail-store \
               --namespace argocd \
               --output 'jsonpath={.status.health.status}' 2>/dev/null || true)"
             echo "Argo CD application: sync=${sync_status:-Unknown}, health=${health_status:-Unknown}"
