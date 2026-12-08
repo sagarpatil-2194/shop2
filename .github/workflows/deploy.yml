@@ -1,6 +1,10 @@
 name: Build and update retail store GitOps
 
-on: workflow_dispatch
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
